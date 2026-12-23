@@ -7,6 +7,6 @@
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/fedem95/hass-samsung-soundbar-local/issues",
-  "requirements": [],
-  "version": "2.0.0"
+  "requirements": ["smartthings-local>=0.1.27"],
+  "version": "2.1.0"
 }

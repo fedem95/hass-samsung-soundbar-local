@@ -38,18 +38,26 @@
   "options": {
     "step": {
       "init": {
-        "title": "Ingressi",
-        "description": "Scegli gli ingressi della soundbar da mostrare e dai un nome agli ingressi HDMI.",
+        "title": "Ingressi e brano",
+        "description": "Scegli gli ingressi della soundbar da mostrare e dai un nome agli ingressi HDMI. Identità e chiave del proprietario sono facoltative: servono per mostrare titolo, artista e album di ciò che suona via Wi-Fi.",
         "data": {
           "sources": "Ingressi da mostrare",
           "hdmi1_name": "Nome di HDMI 1",
-          "hdmi2_name": "Nome di HDMI 2"
+          "hdmi2_name": "Nome di HDMI 2",
+          "ocf_identity": "Identità del proprietario",
+          "ocf_key": "Chiave del proprietario"
         },
         "data_description": {
           "hdmi1_name": "Per esempio la console collegata lì. Lascia vuoto per il nome predefinito.",
-          "hdmi2_name": "Per esempio la console collegata lì. Lascia vuoto per il nome predefinito."
+          "hdmi2_name": "Per esempio la console collegata lì. Lascia vuoto per il nome predefinito.",
+          "ocf_identity": "UUID del proprietario in SmartThings. Lascia vuoto per non leggere il brano.",
+          "ocf_key": "Chiave precondivisa di questa soundbar, in base64 o esadecimale. Lascia vuoto per tenere quella salvata."
         }
       }
+    },
+    "error": {
+      "invalid_identity": "UUID non valido.",
+      "invalid_key": "La chiave deve essere di 16 o 32 byte, in base64 o esadecimale."
     }
   }
 }

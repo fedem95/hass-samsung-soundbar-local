@@ -19,10 +19,22 @@ from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
 )
 
 from .api import Soundbar, SoundbarAuthError, SoundbarError, model_from
-from .const import CONF_HDMI1_NAME, CONF_HDMI2_NAME, CONF_SOURCES, DOMAIN, SOURCES
+from .const import (
+    CONF_HDMI1_NAME,
+    CONF_HDMI2_NAME,
+    CONF_OCF_IDENTITY,
+    CONF_OCF_KEY,
+    CONF_SOURCES,
+    DOMAIN,
+    SOURCES,
+)
+from .tracks import parse_identity, parse_key
 
 
 class SoundbarLocalConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -66,15 +78,32 @@ class SoundbarLocalConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class SoundbarOptionsFlow(OptionsFlow):
-    """Choose the inputs offered and name the HDMI inputs."""
+    """Choose the inputs, name the HDMI ones, set the key for track info."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        if user_input is not None:
-            return self.async_create_entry(data=user_input)
-
         options = self.config_entry.options
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = dict(user_input)
+            identity = data.pop(CONF_OCF_IDENTITY, "").strip()
+            # The stored key is never sent back to the form: empty keeps it.
+            key = data.pop(CONF_OCF_KEY, "").strip() or options.get(CONF_OCF_KEY, "")
+            if identity:
+                try:
+                    parse_identity(identity)
+                except ValueError:
+                    errors[CONF_OCF_IDENTITY] = "invalid_identity"
+                try:
+                    parse_key(key)
+                except ValueError:
+                    errors[CONF_OCF_KEY] = "invalid_key"
+                data |= {CONF_OCF_IDENTITY: identity, CONF_OCF_KEY: key}
+            if not errors:
+                return self.async_create_entry(data=data)
+            options = {**options, **user_input}
+
         schema = vol.Schema(
             {
                 vol.Required(
@@ -97,6 +126,15 @@ class SoundbarOptionsFlow(OptionsFlow):
                     CONF_HDMI2_NAME,
                     description={"suggested_value": options.get(CONF_HDMI2_NAME)},
                 ): str,
+                vol.Optional(
+                    CONF_OCF_IDENTITY,
+                    description={"suggested_value": options.get(CONF_OCF_IDENTITY)},
+                ): str,
+                vol.Optional(CONF_OCF_KEY): TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                ),
             }
         )
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(
+            step_id="init", data_schema=schema, errors=errors
+        )

@@ -24,6 +24,11 @@ CONF_HDMI1_NAME = "hdmi1_name"
 CONF_HDMI2_NAME = "hdmi2_name"
 NAME_OPTIONS = {"HDMI_IN1": CONF_HDMI1_NAME, "HDMI_IN2": CONF_HDMI2_NAME}
 
+# Options: owner identity (UUID) and pre-shared key of the bar's local OCF
+# channel, the only one that names the track. Kept in the config entry only.
+CONF_OCF_IDENTITY = "ocf_identity"
+CONF_OCF_KEY = "ocf_key"
+
 # Inputs the bar reports but that cannot be selected from here: a phone
 # starts them. Shown by name, never offered in the source list.
 REPORTED_SOURCES = {

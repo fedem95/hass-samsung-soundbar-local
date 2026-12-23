@@ -14,13 +14,13 @@ No cloud, no SmartThings integration in Home Assistant: everything stays on your
 
 | Entity | What it does |
 |--------|--------------|
-| Media player | power on/off, volume set/step/mute, input, sound mode; the current codec as an attribute |
+| Media player | power on/off, volume set/step/mute, input, sound mode; the current codec as an attribute; title, artist and album over Wi-Fi ([optional](#track-info-optional)) |
 | Buttons | subwoofer level up / down |
 | Volume (number) | the volume as a 0–100 slider, readable and settable in standby too |
 
 The bar answers in standby too, so the media player shows **off** when the bar is off and **unavailable** only when it cannot be reached. Home Assistant hides a media player's volume while it is off; the Volume entity keeps showing it, and the bar accepts a new volume in standby.
 
-Inputs: TV (eARC), TV (ARC), HDMI 1, HDMI 2, Optical, Bluetooth, Wi-Fi. **Configure** on the integration chooses which of them the input list offers and gives HDMI 1 and HDMI 2 a name of your own (e.g. the console plugged in there). While a phone streams to the bar with AirPlay the input shows as **AirPlay**; it is not in the input list, because it cannot be selected from Home Assistant. The local API gives no track title, artist or artwork for it.
+Inputs: TV (eARC), TV (ARC), HDMI 1, HDMI 2, Optical, Bluetooth, Wi-Fi. **Configure** on the integration chooses which of them the input list offers and gives HDMI 1 and HDMI 2 a name of your own (e.g. the console plugged in there). While a phone streams to the bar with AirPlay the input shows as **AirPlay**; it is not in the input list, because it cannot be selected from Home Assistant.
 Sound modes: Adaptive, Standard, Surround, Game, Movie, Music, Clear Voice, DTS Virtual:X. Models whose real list is known only show those: the HW-Q990D applies Adaptive, Standard, Surround and Game (it refuses Movie and Clear Voice and ignores Music, DTS Virtual:X and Night). Dolby Atmos is not a mode: the bar decodes it on its own, and the `codec` attribute shows what it receives (`MAT_PCM_ATMOS` for Atmos over eARC, `MAT_PCM` for multichannel without Atmos and while paused).
 
 ---
@@ -51,7 +51,20 @@ The flow checks that the bar answers before creating the entry.
 
 Upgrading from the original integration keeps your entities: domain and unique ids are unchanged.
 
+### Track info (optional)
+
+The API on port 1516 says nothing about the track. The bar has a second local channel that does (OCF: CoAP over DTLS, on UDP), and it opens only with the pre-shared key SmartThings created when the bar was added. With that key the media player shows title, artist and album of what plays over Wi-Fi. Tried with AirPlay on a HW-Q990D; AirPlay gives the bar no artwork and no duration.
+
+1. Get the owner identity (a UUID) and the key of the soundbar. LocalThings documents how, for example from a local encrypted iPhone backup: [credential acquisition](https://github.com/mbillow/localthings/blob/main/docs/credential-acquisition.md).
+2. Enter them under **Configure** on the integration. They stay in Home Assistant's own storage. Treat the key like a password.
+
+The bar picks a new UDP port every time it is powered up, so the first time, and after a power cut, the integration looks for it when something starts playing over Wi-Fi: about a minute, one small packet per port from 32768 to 60999. Home Assistant must be allowed to reach the bar on those UDP ports. The port is then remembered.
+
 ---
+
+## What changed in 2.1
+
+* **Track info** over the local OCF channel, see [above](#track-info-optional). It needs [smartthings-local](https://pypi.org/project/smartthings-local/), the library LocalThings uses too; without a key nothing changes.
 
 ## What changed in 2.0
 

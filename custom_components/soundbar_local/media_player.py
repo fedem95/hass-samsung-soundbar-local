@@ -11,6 +11,7 @@ from homeassistant.components.media_player import (
     MediaPlayerEntity,
     MediaPlayerEntityFeature,
     MediaPlayerState,
+    MediaType,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -98,6 +99,25 @@ class SoundbarMediaPlayer(SoundbarEntity, MediaPlayerEntity):
     def sound_mode(self) -> str | None:
         code = self.coordinator.data.sound_mode
         return SOUND_MODES.get(code, code) if code else None
+
+    @property
+    def media_content_type(self) -> MediaType | None:
+        return MediaType.MUSIC if self.coordinator.data.track else None
+
+    @property
+    def media_title(self) -> str | None:
+        track = self.coordinator.data.track
+        return track.title if track else None
+
+    @property
+    def media_artist(self) -> str | None:
+        track = self.coordinator.data.track
+        return track.artist if track else None
+
+    @property
+    def media_album_name(self) -> str | None:
+        track = self.coordinator.data.track
+        return track.album if track else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
