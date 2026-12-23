@@ -29,6 +29,10 @@ NAME_OPTIONS = {"HDMI_IN1": CONF_HDMI1_NAME, "HDMI_IN2": CONF_HDMI2_NAME}
 CONF_OCF_IDENTITY = "ocf_identity"
 CONF_OCF_KEY = "ocf_key"
 
+# Option: look the cover up in Apple's public search. Off by default, because
+# it sends artist and title out of the LAN.
+CONF_COVER_LOOKUP = "cover_lookup"
+
 # Inputs the bar reports but that cannot be selected from here: a phone
 # starts them. Shown by name, never offered in the source list.
 REPORTED_SOURCES = {

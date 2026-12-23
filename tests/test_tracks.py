@@ -279,8 +279,12 @@ async def test_options_keep_and_drop_the_key(
 
     result = await configure(ocf_identity=IDENTITY, ocf_key=KEY)
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options == OPTIONS
+    assert entry.options == {**OPTIONS, "cover_lookup": False}
     await configure(ocf_identity=IDENTITY, hdmi1_name="PS5")
-    assert entry.options == {**OPTIONS, "hdmi1_name": "PS5"}
+    assert entry.options == {
+        **OPTIONS,
+        "cover_lookup": False,
+        "hdmi1_name": "PS5",
+    }
     await configure()
-    assert entry.options == {"sources": ["BT"]}
+    assert entry.options == {"sources": ["BT"], "cover_lookup": False}

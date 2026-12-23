@@ -120,6 +120,11 @@ class SoundbarMediaPlayer(SoundbarEntity, MediaPlayerEntity):
         return track.album if track else None
 
     @property
+    def media_image_url(self) -> str | None:
+        track = self.coordinator.data.track
+        return track.cover if track else None
+
+    @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {"codec": self.coordinator.data.codec}
 

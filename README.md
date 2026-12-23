@@ -60,7 +60,13 @@ The API on port 1516 says nothing about the track. The bar has a second local ch
 
 The bar picks a new UDP port every time it is powered up, so the first time, and after a power cut, the integration looks for it when something starts playing over Wi-Fi: about a minute, one small packet per port from 32768 to 60999. Home Assistant must be allowed to reach the bar on those UDP ports. The port is then remembered.
 
+**Cover** (off by default): with *Look up the cover* on, the integration searches each new track by artist and title in Apple's public iTunes search and shows the cover it finds, or none when artist and title do not both match. Artist and title leave your network for this; no account is needed. Home Assistant downloads the picture and serves it to your devices.
+
 ---
+
+## What changed in 2.2
+
+* **Cover lookup**, optional, see [above](#track-info-optional).
 
 ## What changed in 2.1
 

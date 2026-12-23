@@ -8,11 +8,13 @@ from dataclasses import replace
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import Soundbar, SoundbarError, SoundbarState
-from .const import DOMAIN, SCAN_INTERVAL, SOURCES
+from .artwork import find_cover
+from .const import CONF_COVER_LOOKUP, DOMAIN, SCAN_INTERVAL, SOURCES
 from .tracks import Track, TrackAuthError, TrackError, TrackPortError, TrackReader
 
 _LOGGER = logging.getLogger(__name__)
@@ -56,6 +58,8 @@ class SoundbarCoordinator(DataUpdateCoordinator[SoundbarState]):
         self._searching = False
         self._pause = _FIRST_PAUSE
         self._paused_until = 0.0
+        # Last track looked up, with its cover if one was found.
+        self._looked_up: tuple[Track, Track] | None = None
 
     async def _async_setup(self) -> None:
         if self._tracks and (stored := await self._store.async_load()):
@@ -101,7 +105,16 @@ class SoundbarCoordinator(DataUpdateCoordinator[SoundbarState]):
             _LOGGER.debug("Track not read: %s", err)
             return None
         self._pause = _FIRST_PAUSE
-        return track
+        if track is None or not self.config_entry.options.get(CONF_COVER_LOOKUP):
+            return track
+        if self._looked_up is None or self._looked_up[0] != track:
+            cover = await find_cover(
+                async_get_clientsession(self.hass),
+                track,
+                self.hass.config.country or "US",
+            )
+            self._looked_up = (track, replace(track, cover=cover))
+        return self._looked_up[1]
 
     async def _async_search(self, tracks: TrackReader) -> None:
         try:

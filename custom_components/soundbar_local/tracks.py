@@ -67,6 +67,8 @@ class Track:
     title: str
     artist: str | None
     album: str | None
+    # Never from the bar, see artwork.py.
+    cover: str | None = None
 
 
 def parse_identity(text: str) -> bytes:

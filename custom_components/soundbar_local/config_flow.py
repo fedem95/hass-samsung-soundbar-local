@@ -15,6 +15,7 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -26,6 +27,7 @@ from homeassistant.helpers.selector import (
 
 from .api import Soundbar, SoundbarAuthError, SoundbarError, model_from
 from .const import (
+    CONF_COVER_LOOKUP,
     CONF_HDMI1_NAME,
     CONF_HDMI2_NAME,
     CONF_OCF_IDENTITY,
@@ -133,6 +135,9 @@ class SoundbarOptionsFlow(OptionsFlow):
                 vol.Optional(CONF_OCF_KEY): TextSelector(
                     TextSelectorConfig(type=TextSelectorType.PASSWORD)
                 ),
+                vol.Optional(
+                    CONF_COVER_LOOKUP, default=options.get(CONF_COVER_LOOKUP, False)
+                ): BooleanSelector(),
             }
         )
         return self.async_show_form(

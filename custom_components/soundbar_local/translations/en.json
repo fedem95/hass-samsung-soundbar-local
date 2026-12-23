@@ -45,13 +45,15 @@
           "hdmi1_name": "Name of HDMI 1",
           "hdmi2_name": "Name of HDMI 2",
           "ocf_identity": "Owner identity",
-          "ocf_key": "Owner key"
+          "ocf_key": "Owner key",
+          "cover_lookup": "Look up the cover"
         },
         "data_description": {
           "hdmi1_name": "For example the console plugged in there. Leave empty to keep the default name.",
           "hdmi2_name": "For example the console plugged in there. Leave empty to keep the default name.",
           "ocf_identity": "UUID of the owner in SmartThings. Leave empty to turn track info off.",
-          "ocf_key": "Pre-shared key of this soundbar, in base64 or hex. Leave empty to keep the stored one."
+          "ocf_key": "Pre-shared key of this soundbar, in base64 or hex. Leave empty to keep the stored one.",
+          "cover_lookup": "Searches each track by artist and title in Apple's public search. Artist and title leave your network. Needs the identity and key above."
         }
       }
     },
