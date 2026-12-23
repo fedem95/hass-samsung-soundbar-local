@@ -1,8 +1,7 @@
-"""Track info (title, artist, album) over the soundbar's local OCF channel.
+"""Client for the soundbar's local OCF channel: CoAP over DTLS.
 
-The IP control API on port 1516 says nothing about the track. The bar also
-serves CoAP over DTLS on the LAN, and ``/sec/networkaudio/av/audioTrackData``
-there has it. Observed on a HW-Q990D:
+The IP control API on port 1516 knows neither the track nor most sound
+settings; this channel has both. Observed on a HW-Q990D:
 - it refuses client certificates and accepts the owner's pre-shared key: the
   identity is the owner UUID (16 raw bytes), the key is 16 bytes;
 - the DTLS port is picked at random at every power-up (it survives standby)
@@ -22,8 +21,9 @@ import socket
 import struct
 import threading
 import time
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from typing import Any
 from uuid import UUID
 
 import cbor2
@@ -35,12 +35,16 @@ from smartthings_local.errors import (
 from smartthings_local.protocol.auth import PskAuth
 from smartthings_local.protocol.dtls_session import DtlsCoapSession
 
+from .settings import SETTINGS_PATHS, read_settings
+
 _LOGGER = logging.getLogger(__name__)
 
-_TRACK_PATH = ["sec", "networkaudio", "av", "audioTrackData"]
+_TRACK_PATH = "/sec/networkaudio/av/audioTrackData"
+_PLAYBACK_PATH = "/sec/networkaudio/playback"
+_PLAYBACK_FIELD = "x.com.samsung.networkaudio.status"
 _CONTENT = 0x45  # CoAP 2.05
 _CONNECT_TIMEOUT = 5.0
-_READ_TIMEOUT = 4.0
+_TIMEOUT = 4.0
 
 # Linux hands out ephemeral ports from this range.
 SEARCH_PORTS = range(32768, 61000)
@@ -48,16 +52,20 @@ _SEARCH_RATE = 450  # datagrams per second: about a minute for the whole range
 _SEARCH_LINGER = 2.0
 
 
-class TrackError(Exception):
-    """The track could not be read this time."""
+class OcfError(Exception):
+    """The channel did not work this time."""
 
 
-class TrackPortError(TrackError):
+class OcfPortError(OcfError):
     """Nothing answers on the port: it moved, or was never known."""
 
 
-class TrackAuthError(TrackError):
+class OcfAuthError(OcfError):
     """The bar answered and refused the session (wrong identity or key?)."""
+
+
+class OcfRefusedError(OcfError):
+    """The bar got the command and refused it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,8 +185,18 @@ def find_port(
     return None
 
 
-class TrackReader:
-    """Reads the track over one DTLS session, kept open between reads."""
+@dataclass(frozen=True, slots=True)
+class Reading:
+    """One round of reads."""
+
+    settings: dict[str, int] = field(default_factory=dict)
+    track: Track | None = None
+    # PLAYING, PAUSED, ... while something streams.
+    playback: str | None = None
+
+
+class OcfClient:
+    """Reads and writes over one DTLS session, kept open between calls."""
 
     def __init__(self, host: str, identity: bytes, key: bytes) -> None:
         self.host = host
@@ -188,38 +206,50 @@ class TrackReader:
         self._lock = threading.Lock()
         self._stop = threading.Event()
 
-    def read(self) -> Track | None:
-        """Return the current track, or None when the bar names none."""
-        with self._lock:
-            if self._stop.is_set():
-                raise TrackError("closed")
-            if self._session is not None:
-                try:
-                    return self._get(self._session)
-                except TrackError as err:
-                    # The bar drops the session when it restarts.
-                    _LOGGER.debug("Track session lost, reconnecting: %s", err)
-                    self._disconnect()
-            session = self._connect()
+    def read(self, streaming: bool) -> Reading:
+        """Read the settings and, while something streams, what plays."""
+
+        def job(session: DtlsCoapSession) -> Reading:
+            answers = {path: self._get(session, path) for path in SETTINGS_PATHS}
+            settings = read_settings(answers)
+            if not streaming:
+                return Reading(settings)
+            status = self._get(session, _PLAYBACK_PATH).get(_PLAYBACK_FIELD)
+            return Reading(settings, _track(self._get(session, _TRACK_PATH)), status)
+
+        return self._run(job)
+
+    def write(self, path: str, body: dict[str, Any], *, resend: bool = True) -> None:
+        """Send one command. ``resend=False`` for those that must not run twice."""
+
+        def job(session: DtlsCoapSession) -> None:
             try:
-                return self._get(session)
-            except TrackError:
-                self._disconnect()
-                raise
+                code, answer = session.post(
+                    _segments(path), cbor2.dumps(body), timeout=_TIMEOUT
+                )
+            except SmartThingsLocalError as err:
+                raise OcfError(f"write failed: {type(err).__name__}") from err
+            result = _decode(answer).get("controlResponse")
+            if code >> 5 != 2 or (
+                isinstance(result, dict) and result.get("result") is False
+            ):
+                raise OcfRefusedError(f"refused with code {_dotted(code)}")
+
+        self._run(job, resend=resend)
 
     def search(self) -> int | None:
         """Look for the DTLS port and remember it. Takes up to a minute."""
         try:
             port = find_port(self.host, self._stop)
         except OSError as err:
-            _LOGGER.debug("Track port search failed: %s", err)
+            _LOGGER.debug("OCF port search failed: %s", err)
             return None
         if port is not None:
             self.port = port
         return port
 
     def disconnect(self) -> None:
-        """Close the session; the next read opens a new one."""
+        """Close the session; the next call opens a new one."""
         with self._lock:
             self._disconnect()
 
@@ -228,19 +258,46 @@ class TrackReader:
         self._stop.set()
         self.disconnect()
 
+    def _run[T](
+        self, job: Callable[[DtlsCoapSession], T], *, resend: bool = True
+    ) -> T:
+        """Run on the open session; if it is dead, once more on a new one."""
+        with self._lock:
+            if self._stop.is_set():
+                raise OcfError("closed")
+            if self._session is not None:
+                try:
+                    return job(self._session)
+                except OcfRefusedError:
+                    raise
+                except OcfError as err:
+                    # The bar drops the session when it restarts.
+                    _LOGGER.debug("OCF session lost: %s", err)
+                    self._disconnect()
+                    if not resend:
+                        raise
+            session = self._connect()
+            try:
+                return job(session)
+            except OcfRefusedError:
+                raise
+            except OcfError:
+                self._disconnect()
+                raise
+
     def _connect(self) -> DtlsCoapSession:
         if self.port is None:
-            raise TrackPortError("port not known yet")
+            raise OcfPortError("port not known yet")
         session = DtlsCoapSession(self.host, self.port, auth=self._auth)
         try:
             session.connect(timeout=_CONNECT_TIMEOUT)
             session.start_reader()
         except (SessionTimeoutError, EndpointError) as err:
             session.close()
-            raise TrackPortError(f"no answer on port {self.port}") from err
+            raise OcfPortError(f"no answer on port {self.port}") from err
         except SmartThingsLocalError as err:
             session.close()
-            raise TrackAuthError("session refused") from err
+            raise OcfAuthError("session refused") from err
         self._session = session
         return session
 
@@ -250,21 +307,41 @@ class TrackReader:
             self._session = None
 
     @staticmethod
-    def _get(session: DtlsCoapSession) -> Track | None:
+    def _get(session: DtlsCoapSession, path: str) -> dict[str, Any]:
+        """Read one resource; empty when the bar does not serve it."""
         try:
-            code, body = session.get(_TRACK_PATH, timeout=_READ_TIMEOUT)
+            code, body = session.get(_segments(path), timeout=_TIMEOUT)
         except SmartThingsLocalError as err:
-            raise TrackError(f"read failed: {type(err).__name__}") from err
+            raise OcfError(f"read failed: {type(err).__name__}") from err
         if code != _CONTENT:
-            raise TrackError(f"read refused with code {code >> 5}.{code & 31:02d}")
-        try:
-            data = cbor2.loads(body)
-        except (cbor2.CBORDecodeError, ValueError) as err:
-            raise TrackError("unreadable answer") from err
-        if not isinstance(data, dict) or not data.get("title"):
-            return None
-        return Track(
-            title=str(data["title"]),
-            artist=str(data.get("artist") or "") or None,
-            album=str(data.get("album") or "") or None,
-        )
+            _LOGGER.debug("%s answered %s", path, _dotted(code))
+            return {}
+        return _decode(body)
+
+
+def _segments(path: str) -> list[str]:
+    return path.strip("/").split("/")
+
+
+def _dotted(code: int) -> str:
+    return f"{code >> 5}.{code & 31:02d}"
+
+
+def _decode(body: bytes) -> dict[str, Any]:
+    if not body:
+        return {}
+    try:
+        data = cbor2.loads(body)
+    except (cbor2.CBORDecodeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _track(data: dict[str, Any]) -> Track | None:
+    if not data.get("title"):
+        return None
+    return Track(
+        title=str(data["title"]),
+        artist=str(data.get("artist") or "") or None,
+        album=str(data.get("album") or "") or None,
+    )

@@ -29,6 +29,15 @@ from .const import (
 from .coordinator import SoundbarConfigEntry, SoundbarCoordinator
 from .entity import SoundbarEntity
 
+_PLAYBACK_PATH = "/sec/networkaudio/av/mediaPlayback"
+_SKIP_PATH = "/sec/networkaudio/av/mediaTrackControl"
+_PLAYBACK_FEATURES = (
+    MediaPlayerEntityFeature.PLAY
+    | MediaPlayerEntityFeature.PAUSE
+    | MediaPlayerEntityFeature.NEXT_TRACK
+    | MediaPlayerEntityFeature.PREVIOUS_TRACK
+)
+
 _SOUND_MODE_CODES = {name: code for code, name in SOUND_MODES.items()}
 
 
@@ -73,6 +82,13 @@ class SoundbarMediaPlayer(SoundbarEntity, MediaPlayerEntity):
             self._source_names[code] for code in SOURCES if code in shown
         ]
         self._source_codes = {name: code for code, name in self._source_names.items()}
+
+    @property
+    def supported_features(self) -> MediaPlayerEntityFeature:
+        features = self._attr_supported_features
+        if self.coordinator.data.playback in ("PLAYING", "PAUSED"):
+            features |= _PLAYBACK_FEATURES
+        return features
 
     @property
     def state(self) -> MediaPlayerState:
@@ -126,7 +142,12 @@ class SoundbarMediaPlayer(SoundbarEntity, MediaPlayerEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"codec": self.coordinator.data.codec}
+        data = self.coordinator.data
+        attributes = {"codec": data.codec}
+        # The state stays "on": it says whether the bar is on, whatever plays.
+        if data.playback:
+            attributes["playback"] = data.playback.lower()
+        return attributes
 
     async def _run(
         self, command: Callable[[], Awaitable[None]], **changes: Any
@@ -167,4 +188,33 @@ class SoundbarMediaPlayer(SoundbarEntity, MediaPlayerEntity):
         code = _SOUND_MODE_CODES.get(sound_mode, sound_mode)
         await self._run(
             lambda: self.coordinator.soundbar.set_sound_mode(code), sound_mode=code
+        )
+
+    async def async_media_play(self) -> None:
+        # A paused AirPlay stream ignores "play" and resumes on "playpause".
+        if self.coordinator.data.playback == "PAUSED":
+            await self.async_media_play_pause()
+
+    async def async_media_pause(self) -> None:
+        await self.coordinator.async_write(
+            _PLAYBACK_PATH, {"modes": ["pause"]}, playback="PAUSED"
+        )
+
+    async def async_media_play_pause(self) -> None:
+        paused = self.coordinator.data.playback == "PAUSED"
+        await self.coordinator.async_write(
+            _PLAYBACK_PATH,
+            {"modes": ["playpause"]},
+            resend=False,
+            playback="PLAYING" if paused else "PAUSED",
+        )
+
+    async def async_media_next_track(self) -> None:
+        await self.coordinator.async_write(
+            _SKIP_PATH, {"modes": ["next"]}, resend=False
+        )
+
+    async def async_media_previous_track(self) -> None:
+        await self.coordinator.async_write(
+            _SKIP_PATH, {"modes": ["previous"]}, resend=False
         )

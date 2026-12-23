@@ -1,4 +1,4 @@
-"""Volume number for Samsung Soundbar Local."""
+"""Volume and speaker levels for Samsung Soundbar Local."""
 
 from __future__ import annotations
 
@@ -11,7 +11,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .api import SoundbarError
 from .coordinator import SoundbarConfigEntry, SoundbarCoordinator
-from .entity import SoundbarEntity
+from .entity import SoundbarEntity, SoundbarSettingEntity
+from .settings import LEVELS, Setting
 
 
 async def async_setup_entry(
@@ -19,8 +20,11 @@ async def async_setup_entry(
     entry: SoundbarConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the volume number."""
-    async_add_entities([SoundbarVolume(entry.runtime_data)])
+    """Set up the volume and, when the owner key is set, the levels."""
+    coordinator = entry.runtime_data
+    async_add_entities([SoundbarVolume(coordinator)])
+    if coordinator.ocf is not None:
+        async_add_entities(SoundbarLevel(coordinator, setting) for setting in LEVELS)
 
 
 class SoundbarVolume(SoundbarEntity, NumberEntity):
@@ -53,3 +57,22 @@ class SoundbarVolume(SoundbarEntity, NumberEntity):
             replace(self.coordinator.data, volume=level)
         )
         await self.coordinator.async_request_refresh()
+
+
+class SoundbarLevel(SoundbarSettingEntity, NumberEntity):
+    """The level of a speaker or tone."""
+
+    _attr_native_step = 1
+    _attr_mode = NumberMode.SLIDER
+
+    def __init__(self, coordinator: SoundbarCoordinator, setting: Setting) -> None:
+        super().__init__(coordinator, setting)
+        self._attr_native_min_value = setting.minimum
+        self._attr_native_max_value = setting.maximum
+
+    @property
+    def native_value(self) -> int | None:
+        return self.setting_value
+
+    async def async_set_native_value(self, value: float) -> None:
+        await self.async_set_setting(round(value))

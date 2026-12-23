@@ -11,6 +11,44 @@
     "number": {
       "volume": {
         "default": "mdi:volume-high"
+      },
+      "woofer_level": {
+        "default": "mdi:speaker"
+      },
+      "bass": {
+        "default": "mdi:music-clef-bass"
+      },
+      "treble": {
+        "default": "mdi:music-clef-treble"
+      },
+      "center_level": {
+        "default": "mdi:speaker"
+      },
+      "side_level": {
+        "default": "mdi:speaker"
+      },
+      "wide_level": {
+        "default": "mdi:speaker"
+      },
+      "front_top_level": {
+        "default": "mdi:speaker"
+      },
+      "rear_level": {
+        "default": "mdi:speaker-multiple"
+      },
+      "rear_top_level": {
+        "default": "mdi:speaker-multiple"
+      },
+      "rear_side_level": {
+        "default": "mdi:speaker-multiple"
+      }
+    },
+    "switch": {
+      "night_mode": {
+        "default": "mdi:weather-night"
+      },
+      "voice_amplifier": {
+        "default": "mdi:account-voice"
       }
     }
   }

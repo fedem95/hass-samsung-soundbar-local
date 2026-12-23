@@ -5,9 +5,11 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import replace
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -15,7 +17,14 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .api import Soundbar, SoundbarError, SoundbarState
 from .artwork import find_cover
 from .const import CONF_COVER_LOOKUP, DOMAIN, SCAN_INTERVAL, SOURCES
-from .tracks import Track, TrackAuthError, TrackError, TrackPortError, TrackReader
+from .ocf import (
+    OcfAuthError,
+    OcfClient,
+    OcfError,
+    OcfPortError,
+    Reading,
+    Track,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,7 +35,7 @@ _MAX_PAUSE = 2400
 type SoundbarConfigEntry = ConfigEntry[SoundbarCoordinator]
 
 
-def track_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, int]]:
+def port_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, int]]:
     """Where the last DTLS port is kept across Home Assistant restarts."""
     return Store(hass, 1, f"{DOMAIN}.{entry_id}")
 
@@ -42,7 +51,7 @@ class SoundbarCoordinator(DataUpdateCoordinator[SoundbarState]):
         entry: SoundbarConfigEntry,
         soundbar: Soundbar,
         model: str | None,
-        tracks: TrackReader | None = None,
+        ocf: OcfClient | None = None,
     ) -> None:
         super().__init__(
             hass,
@@ -53,8 +62,8 @@ class SoundbarCoordinator(DataUpdateCoordinator[SoundbarState]):
         )
         self.soundbar = soundbar
         self.model = model
-        self._tracks = tracks
-        self._store = track_store(hass, entry.entry_id)
+        self.ocf = ocf
+        self._store = port_store(hass, entry.entry_id)
         self._searching = False
         self._pause = _FIRST_PAUSE
         self._paused_until = 0.0
@@ -62,49 +71,74 @@ class SoundbarCoordinator(DataUpdateCoordinator[SoundbarState]):
         self._looked_up: tuple[Track, Track] | None = None
 
     async def _async_setup(self) -> None:
-        if self._tracks and (stored := await self._store.async_load()):
-            self._tracks.port = stored.get("port")
+        if self.ocf and (stored := await self._store.async_load()):
+            self.ocf.port = stored.get("port")
 
     async def _async_update_data(self) -> SoundbarState:
         try:
             state = await self.soundbar.state()
         except SoundbarError as err:
             raise UpdateFailed(str(err)) from err
-        if self._tracks is None:
+        if self.ocf is None:
             return state
-        return replace(state, track=await self._async_track(self._tracks, state))
+        reading = await self._async_read(self.ocf, state)
+        return replace(
+            state,
+            settings=reading.settings,
+            playback=reading.playback,
+            track=await self._async_cover(reading.track),
+        )
 
-    async def _async_track(
-        self, tracks: TrackReader, state: SoundbarState
-    ) -> Track | None:
-        """Read the track while something streams over Wi-Fi. Never fails."""
+    async def _async_read(self, ocf: OcfClient, state: SoundbarState) -> Reading:
+        """Read the OCF channel while the bar is on. Never fails."""
+        if not state.power:
+            await self.hass.async_add_executor_job(ocf.disconnect)
+            return Reading()
+        if self._searching or time.monotonic() < self._paused_until:
+            return Reading()
         source = state.source or ""
         # WIFI_AIRPLAY and the like; WIFI_IDLE is the selectable, silent input.
-        if not state.power or not source.startswith("WIFI_") or source in SOURCES:
-            await self.hass.async_add_executor_job(tracks.disconnect)
-            return None
-        if self._searching or time.monotonic() < self._paused_until:
-            return None
+        streaming = source.startswith("WIFI_") and source not in SOURCES
         try:
-            track = await self.hass.async_add_executor_job(tracks.read)
-        except TrackPortError as err:
-            _LOGGER.debug("Looking for the track port: %s", err)
+            reading = await self.hass.async_add_executor_job(ocf.read, streaming)
+        except OcfPortError as err:
+            _LOGGER.debug("Looking for the OCF port: %s", err)
             self._searching = True
             self.config_entry.async_create_background_task(
-                self.hass, self._async_search(tracks), f"{self.name} track port"
+                self.hass, self._async_search(ocf), f"{self.name} OCF port"
             )
-            return None
-        except TrackAuthError:
+            return Reading()
+        except OcfAuthError:
             _LOGGER.warning(
-                "The soundbar refused the track session; check the owner "
+                "The soundbar refused the OCF session; check the owner "
                 "identity and key in the integration options"
             )
             self._back_off()
-            return None
-        except TrackError as err:
-            _LOGGER.debug("Track not read: %s", err)
-            return None
+            return Reading()
+        except OcfError as err:
+            _LOGGER.debug("OCF channel not read: %s", err)
+            return Reading()
         self._pause = _FIRST_PAUSE
+        return reading
+
+    async def async_write(
+        self, path: str, body: dict[str, Any], *, resend: bool = True, **changes: Any
+    ) -> None:
+        """Send a command over the OCF channel and show the expected state.
+
+        The next poll reads what the bar really did.
+        """
+        if self.ocf is None:
+            raise HomeAssistantError("The owner identity and key are not set")
+        try:
+            await self.hass.async_add_executor_job(
+                lambda: self.ocf.write(path, body, resend=resend)
+            )
+        except OcfError as err:
+            raise HomeAssistantError(f"Soundbar command failed: {err}") from err
+        self.async_set_updated_data(replace(self.data, **changes))
+
+    async def _async_cover(self, track: Track | None) -> Track | None:
         if track is None or not self.config_entry.options.get(CONF_COVER_LOOKUP):
             return track
         if self._looked_up is None or self._looked_up[0] != track:
@@ -116,16 +150,16 @@ class SoundbarCoordinator(DataUpdateCoordinator[SoundbarState]):
             self._looked_up = (track, replace(track, cover=cover))
         return self._looked_up[1]
 
-    async def _async_search(self, tracks: TrackReader) -> None:
+    async def _async_search(self, ocf: OcfClient) -> None:
         try:
-            port = await self.hass.async_add_executor_job(tracks.search)
+            port = await self.hass.async_add_executor_job(ocf.search)
         finally:
             self._searching = False
         if port is None:
-            _LOGGER.debug("Track port not found, next try in %s s", self._pause)
+            _LOGGER.debug("OCF port not found, next try in %s s", self._pause)
             self._back_off()
             return
-        _LOGGER.debug("Track port found: %s", port)
+        _LOGGER.debug("OCF port found: %s", port)
         await self._store.async_save({"port": port})
         await self.async_request_refresh()
 

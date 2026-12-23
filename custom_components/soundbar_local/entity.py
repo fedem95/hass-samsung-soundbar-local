@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from homeassistant.const import EntityCategory
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import SoundbarCoordinator
+from .settings import Setting
 
 
 class SoundbarEntity(CoordinatorEntity[SoundbarCoordinator]):
@@ -25,4 +27,30 @@ class SoundbarEntity(CoordinatorEntity[SoundbarCoordinator]):
             manufacturer="Samsung",
             model=coordinator.model,
             name=f"Samsung {coordinator.model or 'Soundbar'}",
+        )
+
+
+class SoundbarSettingEntity(SoundbarEntity):
+    """A sound setting on the OCF channel, unavailable when it does not apply."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: SoundbarCoordinator, setting: Setting) -> None:
+        super().__init__(coordinator, setting.key)
+        self._attr_translation_key = setting.key
+        self._setting = setting
+
+    @property
+    def setting_value(self) -> int | None:
+        return self.coordinator.data.settings.get(self._setting.key)
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.setting_value is not None
+
+    async def async_set_setting(self, value: int) -> None:
+        await self.coordinator.async_write(
+            self._setting.path,
+            self._setting.body(value),
+            settings={**self.coordinator.data.settings, self._setting.key: value},
         )

@@ -9,10 +9,15 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import Soundbar, SoundbarError, model_from
 from .const import CONF_OCF_IDENTITY, CONF_OCF_KEY
-from .coordinator import SoundbarConfigEntry, SoundbarCoordinator, track_store
-from .tracks import TrackReader, parse_identity, parse_key
+from .coordinator import SoundbarConfigEntry, SoundbarCoordinator, port_store
+from .ocf import OcfClient, parse_identity, parse_key
 
-PLATFORMS = [Platform.BUTTON, Platform.MEDIA_PLAYER, Platform.NUMBER]
+PLATFORMS = [
+    Platform.BUTTON,
+    Platform.MEDIA_PLAYER,
+    Platform.NUMBER,
+    Platform.SWITCH,
+]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SoundbarConfigEntry) -> bool:
@@ -25,26 +30,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoundbarConfigEntry) -> 
     except SoundbarError as err:
         raise ConfigEntryNotReady(str(err)) from err
 
-    tracks = None
+    ocf = None
     options = entry.options
     if options.get(CONF_OCF_IDENTITY) and options.get(CONF_OCF_KEY):
-        tracks = TrackReader(
+        ocf = OcfClient(
             soundbar.host,
             parse_identity(options[CONF_OCF_IDENTITY]),
             parse_key(options[CONF_OCF_KEY]),
         )
 
-        async def close_tracks(_event: Event | None = None) -> None:
+        async def close_ocf(_event: Event | None = None) -> None:
             # Say goodbye, or the bar keeps the dead session in its table.
-            await hass.async_add_executor_job(tracks.close)
+            await hass.async_add_executor_job(ocf.close)
 
         entry.async_on_unload(
-            hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, close_tracks)
+            hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, close_ocf)
         )
-        entry.async_on_unload(close_tracks)
+        entry.async_on_unload(close_ocf)
 
     coordinator = SoundbarCoordinator(
-        hass, entry, soundbar, model_from(identifier), tracks
+        hass, entry, soundbar, model_from(identifier), ocf
     )
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
@@ -67,5 +72,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: SoundbarConfigEntry) ->
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: SoundbarConfigEntry) -> None:
-    """Forget the stored track port."""
-    await track_store(hass, entry.entry_id).async_remove()
+    """Forget the stored OCF port."""
+    await port_store(hass, entry.entry_id).async_remove()

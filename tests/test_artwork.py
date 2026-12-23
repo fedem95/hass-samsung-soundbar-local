@@ -17,7 +17,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.soundbar_local.artwork import find_cover, pick_cover
 from custom_components.soundbar_local.const import DOMAIN, SCAN_INTERVAL
-from custom_components.soundbar_local.tracks import Track
+from custom_components.soundbar_local.ocf import Reading, Track
 
 MP = "media_player.samsung_hw_q990d"
 OPTIONS = {
@@ -76,9 +76,9 @@ def streaming(soundbar: AsyncMock):
         soundbar.state.return_value, source="WIFI_AIRPLAY"
     )
     reader = MagicMock(port=50945)
-    reader.read.return_value = Track("Song", "Artist", "Album")
+    reader.read.return_value = Reading(track=Track("Song", "Artist", "Album"))
     with (
-        patch("custom_components.soundbar_local.TrackReader", return_value=reader),
+        patch("custom_components.soundbar_local.OcfClient", return_value=reader),
         patch(
             "custom_components.soundbar_local.coordinator.find_cover",
             AsyncMock(return_value="https://img.example/600x600bb.jpg"),
@@ -118,7 +118,7 @@ async def test_one_lookup_per_track(hass: HomeAssistant, streaming) -> None:
     lookup.assert_awaited_once()
 
     lookup.return_value = None
-    reader.read.return_value = Track("Next", "Artist", "Album")
+    reader.read.return_value = Reading(track=Track("Next", "Artist", "Album"))
     for times in (2, 3):
         async_fire_time_changed(hass, dt_util.utcnow() + SCAN_INTERVAL * times)
         await hass.async_block_till_done()

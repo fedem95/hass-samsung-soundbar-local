@@ -32,6 +32,44 @@
     "number": {
       "volume": {
         "name": "Volume"
+      },
+      "woofer_level": {
+        "name": "Subwoofer level"
+      },
+      "bass": {
+        "name": "Bass"
+      },
+      "treble": {
+        "name": "Treble"
+      },
+      "center_level": {
+        "name": "Center level"
+      },
+      "side_level": {
+        "name": "Side level"
+      },
+      "wide_level": {
+        "name": "Wide level"
+      },
+      "front_top_level": {
+        "name": "Front top level"
+      },
+      "rear_level": {
+        "name": "Rear level"
+      },
+      "rear_top_level": {
+        "name": "Rear top level"
+      },
+      "rear_side_level": {
+        "name": "Rear side level"
+      }
+    },
+    "switch": {
+      "night_mode": {
+        "name": "Night mode"
+      },
+      "voice_amplifier": {
+        "name": "Voice amplifier"
       }
     }
   },
@@ -39,7 +77,7 @@
     "step": {
       "init": {
         "title": "Inputs and track info",
-        "description": "Choose the inputs offered by the soundbar and name its HDMI inputs. The owner identity and key are optional: with them the media player shows title, artist and album of what plays over Wi-Fi.",
+        "description": "Choose the inputs offered by the soundbar and name its HDMI inputs. The owner identity and key are optional: with them the media player shows title, artist and album of what plays over Wi-Fi, and night mode, voice amplifier and speaker levels can be set.",
         "data": {
           "sources": "Inputs to show",
           "hdmi1_name": "Name of HDMI 1",
@@ -51,7 +89,7 @@
         "data_description": {
           "hdmi1_name": "For example the console plugged in there. Leave empty to keep the default name.",
           "hdmi2_name": "For example the console plugged in there. Leave empty to keep the default name.",
-          "ocf_identity": "UUID of the owner in SmartThings. Leave empty to turn track info off.",
+          "ocf_identity": "UUID of the owner in SmartThings. Leave empty to turn all of this off.",
           "ocf_key": "Pre-shared key of this soundbar, in base64 or hex. Leave empty to keep the stored one.",
           "cover_lookup": "Searches each track by artist and title in Apple's public search. Artist and title leave your network. Needs the identity and key above."
         }

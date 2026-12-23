@@ -32,6 +32,44 @@
     "number": {
       "volume": {
         "name": "Volume"
+      },
+      "woofer_level": {
+        "name": "Livello subwoofer"
+      },
+      "bass": {
+        "name": "Bassi"
+      },
+      "treble": {
+        "name": "Alti"
+      },
+      "center_level": {
+        "name": "Livello centrale"
+      },
+      "side_level": {
+        "name": "Livello laterali"
+      },
+      "wide_level": {
+        "name": "Livello laterali anteriori"
+      },
+      "front_top_level": {
+        "name": "Livello frontali alti"
+      },
+      "rear_level": {
+        "name": "Livello posteriori"
+      },
+      "rear_top_level": {
+        "name": "Livello posteriori alti"
+      },
+      "rear_side_level": {
+        "name": "Livello posteriori laterali"
+      }
+    },
+    "switch": {
+      "night_mode": {
+        "name": "Modalità notte"
+      },
+      "voice_amplifier": {
+        "name": "Amplificatore vocale"
       }
     }
   },
@@ -39,7 +77,7 @@
     "step": {
       "init": {
         "title": "Ingressi e brano",
-        "description": "Scegli gli ingressi della soundbar da mostrare e dai un nome agli ingressi HDMI. Identità e chiave del proprietario sono facoltative: servono per mostrare titolo, artista e album di ciò che suona via Wi-Fi.",
+        "description": "Scegli gli ingressi della soundbar da mostrare e dai un nome agli ingressi HDMI. Identità e chiave del proprietario sono facoltative: servono per mostrare titolo, artista e album di ciò che suona via Wi-Fi e per regolare modalità notte, amplificatore vocale e livelli delle casse.",
         "data": {
           "sources": "Ingressi da mostrare",
           "hdmi1_name": "Nome di HDMI 1",
@@ -51,7 +89,7 @@
         "data_description": {
           "hdmi1_name": "Per esempio la console collegata lì. Lascia vuoto per il nome predefinito.",
           "hdmi2_name": "Per esempio la console collegata lì. Lascia vuoto per il nome predefinito.",
-          "ocf_identity": "UUID del proprietario in SmartThings. Lascia vuoto per non leggere il brano.",
+          "ocf_identity": "UUID del proprietario in SmartThings. Lascia vuoto per disattivare tutto questo.",
           "ocf_key": "Chiave precondivisa di questa soundbar, in base64 o esadecimale. Lascia vuoto per tenere quella salvata.",
           "cover_lookup": "Cerca ogni brano per artista e titolo nella ricerca pubblica di Apple. Artista e titolo escono dalla tua rete. Servono identità e chiave qui sopra."
         }

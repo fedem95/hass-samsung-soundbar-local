@@ -36,7 +36,7 @@ from .const import (
     DOMAIN,
     SOURCES,
 )
-from .tracks import parse_identity, parse_key
+from .ocf import parse_identity, parse_key
 
 
 class SoundbarLocalConfigFlow(ConfigFlow, domain=DOMAIN):

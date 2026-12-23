@@ -20,13 +20,13 @@ from __future__ import annotations
 
 import asyncio
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 import aiohttp
 
 if TYPE_CHECKING:
-    from .tracks import Track
+    from .ocf import Track
 
 DEFAULT_PORT = 1516
 DEFAULT_TIMEOUT = 8
@@ -70,8 +70,10 @@ class SoundbarState:
     source: str | None
     sound_mode: str | None
     codec: str | None
-    # Read over another channel, see tracks.py.
+    # Read over another channel, see ocf.py.
     track: Track | None = None
+    playback: str | None = None
+    settings: dict[str, int] = field(default_factory=dict)
 
 
 class Soundbar:

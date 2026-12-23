@@ -14,7 +14,7 @@ No cloud, no SmartThings integration in Home Assistant: everything stays on your
 
 | Entity | What it does |
 |--------|--------------|
-| Media player | power on/off, volume set/step/mute, input, sound mode; the current codec as an attribute; title, artist and album over Wi-Fi ([optional](#track-info-optional)) |
+| Media player | power on/off, volume set/step/mute, input, sound mode; the current codec as an attribute; title, artist and album over Wi-Fi ([optional](#track-info-and-sound-settings-optional)) |
 | Buttons | subwoofer level up / down |
 | Volume (number) | the volume as a 0–100 slider, readable and settable in standby too |
 
@@ -51,26 +51,30 @@ The flow checks that the bar answers before creating the entry.
 
 Upgrading from the original integration keeps your entities: domain and unique ids are unchanged.
 
-### Track info (optional)
+### Track info and sound settings (optional)
 
-The API on port 1516 says nothing about the track. The bar has a second local channel that does (OCF: CoAP over DTLS, on UDP), and it opens only with the pre-shared key SmartThings created when the bar was added. With that key the media player shows title, artist and album of what plays over Wi-Fi. Tried with AirPlay on a HW-Q990D; AirPlay gives the bar no artwork and no duration.
+The API on port 1516 says nothing about the track. The bar has a second local channel that does (OCF: CoAP over DTLS, on UDP), and it opens only with the pre-shared key SmartThings created when the bar was added. With that key the media player shows title, artist and album of what plays over Wi-Fi and gets play/pause and skip, and these entities appear: night mode, voice amplifier, subwoofer level, bass, treble and the level of each speaker pair. A setting is unavailable while the bar is off or the speaker is detached. Tried with AirPlay on a HW-Q990D; AirPlay gives the bar no artwork and no duration.
 
 1. Get the owner identity (a UUID) and the key of the soundbar. LocalThings documents how, for example from a local encrypted iPhone backup: [credential acquisition](https://github.com/mbillow/localthings/blob/main/docs/credential-acquisition.md).
 2. Enter them under **Configure** on the integration. They stay in Home Assistant's own storage. Treat the key like a password.
 
-The bar picks a new UDP port every time it is powered up, so the first time, and after a power cut, the integration looks for it when something starts playing over Wi-Fi: about a minute, one small packet per port from 32768 to 60999. Home Assistant must be allowed to reach the bar on those UDP ports. The port is then remembered.
+The bar picks a new UDP port every time it is powered up, so the first time, and after a power cut, the integration looks for it when the bar is on: about a minute, one small packet per port from 32768 to 60999. Home Assistant must be allowed to reach the bar on those UDP ports. The port is then remembered.
 
 **Cover** (off by default): with *Look up the cover* on, the integration searches each new track by artist and title in Apple's public iTunes search and shows the cover it finds, or none when artist and title do not both match. Artist and title leave your network for this; no account is needed. Home Assistant downloads the picture and serves it to your devices.
 
 ---
 
+## What changed in 2.3
+
+* **Night mode, voice amplifier, subwoofer, tone and speaker levels**, play/pause and skip, with the same key as the track info. The channel now stays open while the bar is on.
+
 ## What changed in 2.2
 
-* **Cover lookup**, optional, see [above](#track-info-optional).
+* **Cover lookup**, optional, see [above](#track-info-and-sound-settings-optional).
 
 ## What changed in 2.1
 
-* **Track info** over the local OCF channel, see [above](#track-info-optional). It needs [smartthings-local](https://pypi.org/project/smartthings-local/), the library LocalThings uses too; without a key nothing changes.
+* **Track info** over the local OCF channel, see [above](#track-info-and-sound-settings-optional). It needs [smartthings-local](https://pypi.org/project/smartthings-local/), the library LocalThings uses too; without a key nothing changes.
 
 ## What changed in 2.0
 

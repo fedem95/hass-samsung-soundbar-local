@@ -14,7 +14,7 @@ import unicodedata
 
 import aiohttp
 
-from .tracks import Track
+from .ocf import Track
 
 _URL = "https://itunes.apple.com/search"
 _TIMEOUT = 3
