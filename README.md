@@ -67,6 +67,7 @@ The bar picks a new UDP port every time it is powered up, so the first time, and
 ## What changed in 2.3
 
 * **Night mode, voice amplifier, subwoofer, tone and speaker levels**, play/pause and skip, with the same key as the track info. The channel now stays open while the bar is on.
+* 2.3.1: a HW-Q990D copies the bass level to the subwoofer when the bass changes; the integration puts the subwoofer back.
 
 ## What changed in 2.2
 

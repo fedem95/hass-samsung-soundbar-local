@@ -56,9 +56,11 @@ SWITCHES = (
     Setting("night_mode", ADVANCED, "nightmode", 0, 1),
     Setting("voice_amplifier", ADVANCED, "voiceamplifier", 0, 1),
 )
+WOOFER_LEVEL = Setting("woofer_level", WOOFER, "woofer", -12, 6)
+BASS = Setting("bass", TONE, "bass")
 LEVELS = (
-    Setting("woofer_level", WOOFER, "woofer", -12, 6),
-    Setting("bass", TONE, "bass"),
+    WOOFER_LEVEL,
+    BASS,
     Setting("treble", TONE, "treble"),
     Setting("center_level", CHANNELS, "Spk_Center"),
     Setting("side_level", CHANNELS, "Spk_Side"),

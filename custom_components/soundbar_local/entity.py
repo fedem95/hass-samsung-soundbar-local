@@ -49,8 +49,11 @@ class SoundbarSettingEntity(SoundbarEntity):
         return super().available and self.setting_value is not None
 
     async def async_set_setting(self, value: int) -> None:
+        await self._async_write(self._setting, value)
+
+    async def _async_write(self, setting: Setting, value: int) -> None:
         await self.coordinator.async_write(
-            self._setting.path,
-            self._setting.body(value),
-            settings={**self.coordinator.data.settings, self._setting.key: value},
+            setting.path,
+            setting.body(value),
+            settings={**self.coordinator.data.settings, setting.key: value},
         )

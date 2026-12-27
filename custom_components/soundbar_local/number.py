@@ -12,7 +12,11 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .api import SoundbarError
 from .coordinator import SoundbarConfigEntry, SoundbarCoordinator
 from .entity import SoundbarEntity, SoundbarSettingEntity
-from .settings import LEVELS, Setting
+from .settings import BASS, LEVELS, WOOFER_LEVEL, Setting
+
+# One action at a time: SoundbarLevel restores the subwoofer after the bass, and
+# a second action in between would take the bar's copy for the level to keep.
+PARALLEL_UPDATES = 1
 
 
 async def async_setup_entry(
@@ -75,4 +79,8 @@ class SoundbarLevel(SoundbarSettingEntity, NumberEntity):
         return self.setting_value
 
     async def async_set_native_value(self, value: float) -> None:
+        woofer = self.coordinator.data.settings.get(WOOFER_LEVEL.key)
         await self.async_set_setting(round(value))
+        if self._setting is BASS and woofer is not None:
+            # A HW-Q990D copies the new bass level to the subwoofer.
+            await self._async_write(WOOFER_LEVEL, woofer)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import socket
 import threading
@@ -39,6 +40,7 @@ from custom_components.soundbar_local.ocf import (
 MP = "media_player.samsung_hw_q990d"
 NIGHT = "switch.samsung_hw_q990d_night_mode"
 WOOFER = "number.samsung_hw_q990d_subwoofer_level"
+BASS = "number.samsung_hw_q990d_bass"
 CENTER = "number.samsung_hw_q990d_center_level"
 REAR = "number.samsung_hw_q990d_rear_level"
 # Made up for the tests.
@@ -46,7 +48,13 @@ IDENTITY = "00112233-4455-6677-8899-aabbccddeeff"
 KEY = base64.b64encode(bytes(range(16))).decode()
 OPTIONS = {"sources": ["BT"], "ocf_identity": IDENTITY, "ocf_key": KEY}
 SONG = Track("Song", "Artist", "Album")
-SETTINGS = {"night_mode": 0, "voice_amplifier": 1, "woofer_level": 1, "center_level": 0}
+SETTINGS = {
+    "night_mode": 0,
+    "voice_amplifier": 1,
+    "woofer_level": 1,
+    "bass": 2,
+    "center_level": 0,
+}
 
 # Answers of a HW-Q990D with the rear speakers detached.
 P = "x.com.samsung.networkaudio."
@@ -319,6 +327,38 @@ async def test_settings_are_written(hass: HomeAssistant, ocf: MagicMock) -> None
     with pytest.raises(HomeAssistantError):
         await _call(hass, "switch.turn_on", NIGHT)
     assert hass.states.get(NIGHT).state == "off"
+
+
+async def test_bass_leaves_the_subwoofer_alone(
+    hass: HomeAssistant, ocf: MagicMock
+) -> None:
+    """The bar copies the bass to the subwoofer, so it is written back."""
+    bar = dict(SETTINGS)
+
+    def write(path: str, body: dict, *, resend: bool) -> None:
+        for name, value in body.items():
+            if name == P + "bass":
+                bar["bass"] = bar["woofer_level"] = value
+            elif name == P + "woofer":
+                bar["woofer_level"] = value
+
+    ocf.write.side_effect = write
+    ocf.read.side_effect = lambda streaming: Reading(dict(bar))
+    await _setup(hass)
+    # Two actions at once: neither may take the copy for the level to keep.
+    await asyncio.gather(
+        _call(hass, "number.set_value", BASS, value=-6),
+        _call(hass, "number.set_value", BASS, value=4),
+    )
+    await _poll(hass)
+    assert hass.states.get(BASS).state == "4"
+    assert hass.states.get(WOOFER).state == "1"
+    assert bar == {**SETTINGS, "bass": 4}
+
+    # The other levels do not touch it.
+    ocf.write.reset_mock()
+    await _call(hass, "number.set_value", CENTER, value=-6)
+    ocf.write.assert_called_once()
 
 
 async def test_playback_commands(hass: HomeAssistant, ocf: MagicMock) -> None:
